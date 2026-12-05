@@ -1,0 +1,347 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMembershipId(id) {
+      return id is string && id.size() >= 10 && id.size() <= 32 && id.matches('^MTH-[0-9]{4}-[A-Z0-9]{6}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'martksa786@gmail.com';
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidApplicationShape(data) {
+      return data.keys().hasAll([
+          'applicantUid', 'fullName', 'email', 'phone', 'city',
+          'organization', 'nationalIdLast4', 'membershipType',
+          'feeAmount', 'currency', 'paymentMethod', 'paymentReference',
+          'paymentStatus', 'status', 'membershipId', 'adminNote',
+          'approvedBy', 'expiresAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'applicantUid', 'fullName', 'email', 'phone', 'city',
+          'organization', 'nationalIdLast4', 'membershipType',
+          'feeAmount', 'currency', 'paymentMethod', 'paymentReference',
+          'paymentStatus', 'status', 'membershipId', 'adminNote',
+          'approvedBy', 'expiresAtIso', 'createdAt', 'updatedAt', 'approvedAt'
+        ])
+        && isValidId(data.applicantUid)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && data.organization is string && data.organization.size() <= 100
+        && data.nationalIdLast4 is string && data.nationalIdLast4.size() <= 20
+        && data.membershipType in ['Standard Membership', 'Professional Membership']
+        && data.feeAmount is number && data.feeAmount == 50
+        && data.currency is string && data.currency == 'SR'
+        && data.paymentMethod in ['Cash', 'Bank Transfer', 'STC Pay', 'Mada / Card']
+        && data.paymentReference is string && data.paymentReference.size() <= 80
+        && data.paymentStatus in ['unpaid', 'submitted', 'paid']
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.membershipId is string && data.membershipId.size() <= 32
+        && (data.membershipId == '' || isValidMembershipId(data.membershipId))
+        && data.adminNote is string && data.adminNote.size() <= 300
+        && data.approvedBy is string && data.approvedBy.size() <= 128
+        && data.expiresAtIso is string && data.expiresAtIso.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('approvedAt' in data) || data.approvedAt == null || data.approvedAt is timestamp);
+    }
+
+    function isValidApplicationCreate(data) {
+      return isValidApplicationShape(data)
+        && data.applicantUid == request.auth.uid
+        && data.status == 'pending'
+        && data.paymentStatus in ['unpaid', 'submitted']
+        && data.membershipId == ''
+        && data.adminNote == ''
+        && data.approvedBy == ''
+        && data.expiresAtIso == ''
+        && (!('approvedAt' in data) || data.approvedAt == null)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidApplicationUpdate(data) {
+      return isValidApplicationShape(data)
+        && data.applicantUid == existing().applicantUid
+        && data.feeAmount == existing().feeAmount
+        && data.currency == existing().currency
+        && data.createdAt == existing().createdAt
+        && data.updatedAt == request.time
+        && (
+          (
+            data.status == 'approved'
+            && isValidMembershipId(data.membershipId)
+            && data.paymentStatus == 'paid'
+            && data.approvedBy.size() > 0
+            && data.expiresAtIso.size() >= 8
+            && data.approvedAt is timestamp
+            && (existing().status == 'approved' || data.approvedAt == request.time)
+          ) ||
+          (
+            data.status == 'pending'
+            && data.membershipId == ''
+            && data.approvedBy == ''
+            && data.expiresAtIso == ''
+            && (!('approvedAt' in data) || data.approvedAt == null)
+          ) ||
+          (
+            data.status == 'rejected'
+            && data.membershipId == ''
+            && data.approvedBy == ''
+            && data.expiresAtIso == ''
+            && (!('approvedAt' in data) || data.approvedAt == null)
+          )
+        );
+    }
+
+    function isValidVerification(data, verificationId) {
+      return data.keys().hasAll([
+          'membershipId', 'applicationId', 'memberName', 'city',
+          'membershipType', 'feeAmount', 'currency', 'status',
+          'expiresAtIso', 'issuedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'membershipId', 'applicationId', 'memberName', 'city',
+          'membershipType', 'feeAmount', 'currency', 'status',
+          'expiresAtIso', 'issuedAt', 'updatedAt'
+        ])
+        && isValidMembershipId(verificationId)
+        && data.membershipId == verificationId
+        && isValidId(data.applicationId)
+        && data.memberName is string && data.memberName.size() >= 2 && data.memberName.size() <= 100
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && data.membershipType in ['Standard Membership', 'Professional Membership']
+        && data.feeAmount is number && data.feeAmount == 50
+        && data.currency is string && data.currency == 'SR'
+        && data.status in ['active', 'revoked']
+        && data.expiresAtIso is string && data.expiresAtIso.size() >= 8 && data.expiresAtIso.size() <= 32
+        && data.issuedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'addedBy', 'createdAt'])
+        && isValidId(adminUid)
+        && data.uid == adminUid
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && isValidId(data.addedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCommunityFund(data) {
+      return data.keys().hasAll(['holderName', 'balanceSr', 'note', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['holderName', 'balanceSr', 'note', 'updatedBy', 'updatedAt'])
+        && data.holderName is string && data.holderName.size() >= 2 && data.holderName.size() <= 100
+        && data.balanceSr is number && data.balanceSr >= 0 && data.balanceSr <= 100000000
+        && data.note is string && data.note.size() <= 240
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidBereavementExpense(data) {
+      return data.keys().hasAll([
+          'personName', 'expenseAmountSr', 'expenseDate',
+          'details', 'published', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'personName', 'expenseAmountSr', 'expenseDate',
+          'details', 'published', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.personName is string && data.personName.size() >= 2 && data.personName.size() <= 120
+        && data.expenseAmountSr is number && data.expenseAmountSr >= 0 && data.expenseAmountSr <= 10000000
+        && data.expenseDate is string && data.expenseDate.size() >= 4 && data.expenseDate.size() <= 32
+        && data.details is string && data.details.size() <= 500
+        && data.published is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'content', 'pinned', 'published',
+          'authorName', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'content', 'pinned', 'published',
+          'authorName', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.category in ['Announcement', 'Charity Update', 'Community Meeting', 'Urgent Notice']
+        && data.content is string && data.content.size() >= 4 && data.content.size() <= 2000
+        && data.pinned is bool
+        && data.published is bool
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 100
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // PII-isolated Membership Applications
+    match /applications/{applicationId} {
+      allow get: if isValidId(applicationId) && isEmailVerified() && (
+        existing().applicantUid == request.auth.uid || isAdmin()
+      );
+
+      allow list: if isEmailVerified() && (
+        existing().applicantUid == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isEmailVerified()
+        && isValidId(applicationId)
+        && isValidApplicationCreate(incoming());
+
+      allow update: if isEmailVerified()
+        && isValidId(applicationId)
+        && isValidApplicationUpdate(incoming())
+        && (
+          isAdmin() ||
+          (
+            existing().applicantUid == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status == 'pending'
+            && incoming().paymentStatus in ['unpaid', 'submitted']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'phone', 'city', 'organization', 'paymentMethod',
+              'paymentReference', 'paymentStatus', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(applicationId) && isAdmin();
+    }
+
+    // PII-free Public Digital Membership ID Verification Ledger
+    match /verifications/{membershipId} {
+      allow get: if isValidMembershipId(membershipId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidVerification(incoming(), membershipId)
+        && incoming().issuedAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/applications/$(incoming().applicationId))
+        && getAfter(/databases/$(database)/documents/applications/$(incoming().applicationId)).data.status == 'approved'
+        && getAfter(/databases/$(database)/documents/applications/$(incoming().applicationId)).data.membershipId == membershipId;
+
+      allow update: if isAdmin()
+        && isValidVerification(incoming(), membershipId)
+        && incoming().applicationId == existing().applicationId
+        && incoming().issuedAt == existing().issuedAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'memberName', 'city', 'expiresAtIso', 'updatedAt']);
+
+      allow delete: if isValidMembershipId(membershipId) && isAdmin();
+    }
+
+    // Admin Registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isEmailVerified() && (
+        request.auth.uid == adminUid || isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidAdminRecord(incoming(), adminUid)
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // Community Fund Custodian & Balance (publicly readable single doc 'fund', admin write)
+    match /communitySettings/{settingId} {
+      allow get: if settingId == 'fund';
+      allow list: if isAdmin();
+      allow create, update: if settingId == 'fund'
+        && isAdmin()
+        && isValidCommunityFund(incoming());
+      allow delete: if false;
+    }
+
+    // Bereavement / Death Support Expenses (published items visible to community, admin write)
+    match /bereavementExpenses/{expenseId} {
+      allow get: if isValidId(expenseId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(expenseId)
+        && isValidBereavementExpense(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(expenseId)
+        && isValidBereavementExpense(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'personName', 'expenseAmountSr', 'expenseDate', 'details', 'published', 'updatedAt'
+        ]);
+      allow delete: if isValidId(expenseId) && isAdmin();
+    }
+
+    // Community Posts (published posts visible on main page, admin write)
+    match /communityPosts/{postId} {
+      allow get: if isValidId(postId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(postId)
+        && isValidCommunityPost(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(postId)
+        && isValidCommunityPost(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'content', 'pinned', 'published', 'updatedAt'
+        ]);
+      allow delete: if isValidId(postId) && isAdmin();
+    }
+  }
+}

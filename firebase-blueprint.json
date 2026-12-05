@@ -1,0 +1,461 @@
+{
+  "entities": {
+    "MembershipApplication": {
+      "title": "MembershipApplication",
+      "description": "A prospective or active member's 50 SR membership application and approval record.",
+      "type": "object",
+      "properties": {
+        "applicantUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the submitting member."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Member full legal name printed on Digital ID and PDF Certificate."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Applicant email address."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "description": "Contact phone or WhatsApp number."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "City of residence in Saudi Arabia or abroad."
+        },
+        "organization": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional occupation or organization."
+        },
+        "nationalIdLast4": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional National ID / Iqama reference digits."
+        },
+        "membershipType": {
+          "type": "string",
+          "enum": ["Standard Membership", "Professional Membership"],
+          "maxLength": 40,
+          "description": "Selected membership tier."
+        },
+        "feeAmount": {
+          "type": "number",
+          "description": "Membership fee amount (fixed at 50 SR)."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["SR"],
+          "maxLength": 5,
+          "description": "Currency code (SR)."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Cash", "Bank Transfer", "STC Pay", "Mada / Card"],
+          "maxLength": 30,
+          "description": "Method used to pay the 50 SR fee."
+        },
+        "paymentReference": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional receipt or transfer reference number."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["unpaid", "submitted", "paid"],
+          "maxLength": 20,
+          "description": "Payment verification status."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "maxLength": 20,
+          "description": "Application approval state."
+        },
+        "membershipId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^(|MTH-[0-9]{4}-[A-Z0-9]{6})$",
+          "description": "Unique digital membership ID generated upon approval."
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional verification note or rejection reason from admin."
+        },
+        "approvedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the approving administrator."
+        },
+        "expiresAtIso": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "ISO date string for membership expiration."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of submission."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when membership was approved."
+        }
+      },
+      "required": [
+        "applicantUid",
+        "fullName",
+        "email",
+        "phone",
+        "city",
+        "organization",
+        "nationalIdLast4",
+        "membershipType",
+        "feeAmount",
+        "currency",
+        "paymentMethod",
+        "paymentReference",
+        "paymentStatus",
+        "status",
+        "membershipId",
+        "adminNote",
+        "approvedBy",
+        "expiresAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MembershipVerification": {
+      "title": "MembershipVerification",
+      "description": "PII-free public verification ledger entry for issued Digital Membership IDs and QR verification.",
+      "type": "object",
+      "properties": {
+        "membershipId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 32,
+          "pattern": "^MTH-[0-9]{4}-[A-Z0-9]{6}$",
+          "description": "Unique Digital Membership ID."
+        },
+        "applicationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent application document ID."
+        },
+        "memberName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Verified member display name."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "City on certificate."
+        },
+        "membershipType": {
+          "type": "string",
+          "enum": ["Standard Membership", "Professional Membership"],
+          "maxLength": 40,
+          "description": "Membership tier."
+        },
+        "feeAmount": {
+          "type": "number",
+          "description": "Verified fee amount (50)."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["SR"],
+          "maxLength": 5,
+          "description": "Currency (SR)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "revoked"],
+          "maxLength": 20,
+          "description": "Verification status."
+        },
+        "expiresAtIso": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32,
+          "description": "ISO date of expiration."
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of issuance."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "membershipId",
+        "applicationId",
+        "memberName",
+        "city",
+        "membershipType",
+        "feeAmount",
+        "currency",
+        "status",
+        "expiresAtIso",
+        "issuedAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator registry document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Admin Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Admin email address."
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of admin who granted access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "addedBy", "createdAt"]
+    },
+    "CommunityFund": {
+      "title": "CommunityFund",
+      "description": "Tracks who currently holds the community funds and current balance in SR.",
+      "type": "object",
+      "properties": {
+        "holderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Name of the member currently holding community funds."
+        },
+        "balanceSr": {
+          "type": "number",
+          "description": "Current community balance in Saudi Riyals (SR)."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional summary note from admin."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of admin who last updated the fund status."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["holderName", "balanceSr", "note", "updatedBy", "updatedAt"]
+    },
+    "BereavementExpense": {
+      "title": "BereavementExpense",
+      "description": "Transparent record of expenses incurred upon a community member or family bereavement.",
+      "type": "object",
+      "properties": {
+        "personName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Name of deceased person or bereavement case title."
+        },
+        "expenseAmountSr": {
+          "type": "number",
+          "description": "Total expenses spent in SR."
+        },
+        "expenseDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "description": "Date of bereavement or expense (YYYY-MM-DD)."
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Breakdown or explanation of expenses."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether visible on the public main page."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of admin who logged this record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": [
+        "personName",
+        "expenseAmountSr",
+        "expenseDate",
+        "details",
+        "published",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Official community post or announcement published by admin on the main page.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Headline of the post."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Announcement", "Charity Update", "Community Meeting", "Urgent Notice"],
+          "maxLength": 40,
+          "description": "Post category."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 2000,
+          "description": "Body text of the post."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether pinned to the top of posts."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether visible on the public main page."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Display name of publishing admin."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of publishing admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "content",
+        "pinned",
+        "published",
+        "authorName",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/applications/{applicationId}": {
+      "schema": {
+        "$ref": "#/entities/MembershipApplication"
+      },
+      "description": "Stores membership applications with PII isolated to the applicant owner and verified admins."
+    },
+    "/verifications/{membershipId}": {
+      "schema": {
+        "$ref": "#/entities/MembershipVerification"
+      },
+      "description": "Stores PII-free public verification records keyed by unique Digital Membership ID."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Stores authorized administrator UIDs for role-based approval access."
+    },
+    "/communitySettings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityFund"
+      },
+      "description": "Stores current community fund holder name and balance in document 'fund'."
+    },
+    "/bereavementExpenses/{expenseId}": {
+      "schema": {
+        "$ref": "#/entities/BereavementExpense"
+      },
+      "description": "Stores bereavement and funeral expense records published for community transparency."
+    },
+    "/communityPosts/{postId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityPost"
+      },
+      "description": "Stores admin-published posts displayed on the main page."
+    }
+  }
+}

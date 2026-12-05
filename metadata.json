@@ -1,0 +1,6 @@
+{
+  "name": "Mithaq Membership Registry",
+  "description": "Official 50 SR membership application portal with admin approval, automatic unique Digital Membership ID generation, and downloadable PDF certificates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
